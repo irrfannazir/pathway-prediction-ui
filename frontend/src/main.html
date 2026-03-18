@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReactionPath — Chemical Pathway Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:          #f4f3ef;
+    --bg-sub:      #eceae4;
+    --bg-panel:    #faf9f6;
+    --bg-card:     #ffffff;
+    --border:      #d8d4ca;
+    --border-lt:   #e8e5de;
+    --border-str:  #b8b2a6;
+    --txt:         #1a1916;
+    --txt-2:       #5a5750;
+    --txt-m:       #8a857a;
+    --enzyme-c:    #2c5f8a;
+    --enzyme-bg:   #eaf2fa;
+    --prod-c:      #1e6e4a;
+    --prod-bg:     #e8f5ee;
+    --react-c:     #7a3e1a;
+    --react-bg:    #f7ede4;
+    --type-c:      #4a3580;
+    --type-bg:     #eeecf7;
+    --rule-c:      #5a5750;
+    --rule-bg:     #f0ede8;
+    --conn:        #c0bab2;
+    --sh-sm:       0 1px 3px rgba(26,25,22,.07);
+    --sh-md:       0 3px 10px rgba(26,25,22,.10);
+    --r:           4px;
+    --r-sm:        2px;
+    --sans:        'IBM Plex Sans', sans-serif;
+    --cond:        'IBM Plex Sans Condensed', sans-serif;
+    --mono:        'IBM Plex Mono', monospace;
+    --t:           0.17s ease;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--sans);background:var(--bg);color:var(--txt);height:100vh;display:flex;flex-direction:column;overflow:hidden;font-size:13px;-webkit-font-smoothing:antialiased;}
+
+  /* HEADER */
+  header{background:var(--bg-card);border-bottom:1px solid var(--border);padding:0 20px;height:48px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+  .h-brand{display:flex;align-items:center;gap:12px;}
+  .h-logo{width:28px;height:28px;flex-shrink:0;}
+  .h-title{font-family:var(--cond);font-size:15px;font-weight:600;letter-spacing:.04em;}
+  .h-sub{font-size:11px;color:var(--txt-m);letter-spacing:.06em;text-transform:uppercase;border-left:1px solid var(--border);padding-left:12px;margin-left:4px;}
+  .h-meta{display:flex;align-items:center;gap:16px;font-size:11px;color:var(--txt-m);font-family:var(--mono);}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--prod-c);display:inline-block;margin-right:5px;}
+
+  /* BODY GRID: left panel + full-width center */
+  .app-body{display:grid;grid-template-columns:272px 1fr;flex:1;overflow:hidden;}
+
+  /* LEFT PANEL */
+  .l-panel{background:var(--bg-panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+  .panel-hd{padding:14px 16px 12px;border-bottom:1px solid var(--border-lt);flex-shrink:0;}
+  .panel-lbl{font-family:var(--cond);font-size:9.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--txt-m);margin-bottom:2px;}
+  .panel-ttl{font-size:13px;font-weight:600;color:var(--txt);letter-spacing:.01em;}
+  .panel-bd{flex:1;overflow-y:auto;padding:16px;}
+  .panel-bd::-webkit-scrollbar{width:4px;}
+  .panel-bd::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+  .fg{margin-bottom:20px;}
+  .fl{font-family:var(--cond);font-size:10px;font-weight:600;letter-spacing:.10em;text-transform:uppercase;color:var(--txt-2);margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+  .fl-dot{width:5px;height:5px;border-radius:50%;background:var(--react-c);display:inline-block;}
+  .fl-dot.p{background:var(--prod-c);}
+  .tag-box{min-height:36px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);padding:5px 7px;display:flex;flex-wrap:wrap;gap:4px;transition:border-color var(--t),box-shadow var(--t);}
+  .tag-box:focus-within{border-color:var(--enzyme-c);box-shadow:0 0 0 2px rgba(44,95,138,.10);}
+  .tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 7px;border-radius:2px;font-size:11px;font-weight:500;font-family:var(--cond);animation:tagIn .13s ease;}
+  @keyframes tagIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+  .tag.r{background:var(--react-bg);color:var(--react-c);border:1px solid rgba(122,62,26,.2);}
+  .tag.p{background:var(--prod-bg);color:var(--prod-c);border:1px solid rgba(30,110,74,.2);}
+  .tag-x{cursor:pointer;opacity:.5;font-size:13px;line-height:1;transition:opacity var(--t);background:none;border:none;color:inherit;padding:0;}
+  .tag-x:hover{opacity:1;}
+  .dw{position:relative;margin-top:5px;}
+  .di{width:100%;border:1px solid var(--border);border-radius:var(--r);padding:7px 10px;font-family:var(--sans);font-size:12px;background:var(--bg-card);color:var(--txt);outline:none;transition:border-color var(--t);}
+  .di:focus{border-color:var(--enzyme-c);}
+  .di::placeholder{color:var(--txt-m);}
+  .dl{position:absolute;top:calc(100% + 3px);left:0;right:0;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh-md);max-height:180px;overflow-y:auto;z-index:100;display:none;}
+  .dl.open{display:block;animation:dropIn .11s ease;}
+  @keyframes dropIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+  .di-item{padding:7px 10px;font-size:12px;cursor:pointer;transition:background var(--t);display:flex;align-items:center;justify-content:space-between;}
+  .di-item:hover{background:var(--bg-sub);}
+  .di-item .fm{font-family:var(--mono);font-size:9.5px;color:var(--txt-m);}
+
+  .divider{border:none;border-top:1px solid var(--border-lt);margin:18px 0;}
+
+  .run-btn{width:100%;padding:9px 14px;background:var(--txt);color:var(--bg);border:none;border-radius:var(--r);font-family:var(--cond);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background var(--t),transform .1s;display:flex;align-items:center;justify-content:center;gap:8px;}
+  .run-btn:hover{background:#2d2c28;}
+  .run-btn:active{transform:scale(.99);}
+
+  .preset-lbl{font-family:var(--cond);font-size:9.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--txt-m);margin-bottom:8px;}
+  .preset-btn{width:100%;padding:6px 10px;background:transparent;border:1px solid var(--border);border-radius:var(--r);font-size:11px;font-family:var(--sans);color:var(--txt-2);cursor:pointer;text-align:left;transition:border-color var(--t),background var(--t);margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;}
+  .preset-btn:hover{background:var(--bg-card);border-color:var(--border-str);}
+  .preset-btn .pb-arr{font-size:10px;color:var(--txt-m);}
+
+  /* CENTER */
+  .c-panel{background:var(--bg);display:flex;flex-direction:column;overflow:hidden;position:relative;}
+
+  /* toolbar */
+  .c-toolbar{padding:0 20px;border-bottom:1px solid var(--border);background:var(--bg-panel);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;min-height:46px;gap:12px;}
+  .c-title{font-size:13px;font-weight:600;color:var(--txt);white-space:nowrap;}
+  .c-meta{font-family:var(--mono);font-size:10px;color:var(--txt-m);}
+
+  /* pathway tabs */
+  .tabs-row{flex-shrink:0;border-bottom:1px solid var(--border);background:var(--bg-panel);padding:0 20px;display:none;overflow-x:auto;}
+  .tabs-row::-webkit-scrollbar{height:3px;}
+  .tabs-row::-webkit-scrollbar-thumb{background:var(--border);}
+  .tabs-inner{display:flex;gap:0;}
+  .ptab{padding:9px 14px 8px;font-family:var(--cond);font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--txt-m);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;transition:color var(--t),border-color var(--t);white-space:nowrap;display:flex;align-items:center;gap:6px;flex-shrink:0;}
+  .ptab:hover{color:var(--txt-2);}
+  .ptab.active{color:var(--enzyme-c);border-bottom-color:var(--enzyme-c);}
+  .ptab-n{font-family:var(--mono);font-size:9px;padding:1px 5px;border-radius:2px;background:var(--bg-sub);border:1px solid var(--border);color:var(--txt-m);}
+  .ptab.active .ptab-n{background:var(--enzyme-bg);border-color:rgba(44,95,138,.2);color:var(--enzyme-c);}
+
+  /* scroll + flow */
+  .viz-scroll{flex:1;overflow-y:auto;padding:20px;}
+  .viz-scroll::-webkit-scrollbar{width:5px;}
+  .viz-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--txt-m);padding:40px;text-align:center;}
+  .empty-ttl{font-family:var(--cond);font-size:14px;font-weight:600;color:var(--txt-2);}
+  .empty-desc{font-size:12px;line-height:1.6;max-width:300px;}
+
+  .step-flow{display:flex;flex-direction:column;align-items:stretch;animation:fadeIn .2s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+  .conn{display:flex;flex-direction:column;align-items:center;padding:3px 0;}
+  .conn-line{width:1px;height:22px;background:var(--conn);}
+  .conn-arrow{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid var(--conn);margin-top:-1px;}
+  .conn-lbl{font-family:var(--mono);font-size:9px;color:var(--txt-m);letter-spacing:.06em;margin-top:3px;}
+
+  .scard{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;animation:stepIn .2s ease both;box-shadow:var(--sh-sm);}
+  @keyframes stepIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+  .sc-hd{padding:8px 14px;border-bottom:1px solid var(--border-lt);display:flex;align-items:center;justify-content:space-between;background:var(--bg-sub);}
+  .sc-num{font-family:var(--mono);font-size:10px;color:var(--txt-m);letter-spacing:.06em;}
+  .badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+  .bdg{padding:2px 6px;border-radius:var(--r-sm);font-family:var(--cond);font-size:9.5px;font-weight:600;letter-spacing:.04em;}
+  .bdg-type{background:var(--type-bg);color:var(--type-c);border:1px solid rgba(74,53,128,.18);}
+  .bdg-enz{background:var(--enzyme-bg);color:var(--enzyme-c);border:1px solid rgba(44,95,138,.18);}
+  .bdg-rule{background:var(--rule-bg);color:var(--rule-c);border:1px solid rgba(90,87,80,.2);font-family:var(--mono);font-size:9px;}
+
+  .sc-body{padding:11px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .sf-lbl{font-family:var(--cond);font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--txt-m);margin-bottom:3px;}
+  .sf-val{font-family:var(--mono);font-size:10px;line-height:1.45;word-break:break-all;padding:5px 7px;border-radius:var(--r-sm);border:1px solid transparent;}
+  .sf-val.r{background:var(--react-bg);color:var(--react-c);border-color:rgba(122,62,26,.15);}
+  .sf-val.p{background:var(--prod-bg);color:var(--prod-c);border-color:rgba(30,110,74,.15);}
+
+  /* loading overlay */
+  .loading{position:absolute;inset:0;background:rgba(244,243,239,.78);display:flex;align-items:center;justify-content:center;z-index:5;opacity:0;pointer-events:none;transition:opacity .2s;}
+  .loading.on{opacity:1;pointer-events:all;}
+  .spin-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--txt-2);font-size:11px;font-family:var(--mono);}
+  .ring{width:28px;height:28px;border:2px solid var(--border);border-top-color:var(--enzyme-c);border-radius:50%;animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-brand">
+    <svg class="h-logo" viewBox="0 0 28 28" fill="none">
+      <circle cx="7"  cy="7"  r="4" stroke="#7a3e1a" stroke-width="1.5" fill="none"/>
+      <circle cx="21" cy="7"  r="4" stroke="#1e6e4a" stroke-width="1.5" fill="none"/>
+      <circle cx="14" cy="21" r="4" stroke="#2c5f8a" stroke-width="1.5" fill="none"/>
+      <line x1="11"  y1="7"  x2="17"  y2="7"  stroke="#c0bab2" stroke-width="1"/>
+      <line x1="9.5" y1="10" x2="12.5" y2="18" stroke="#c0bab2" stroke-width="1"/>
+      <line x1="18.5" y1="10" x2="15.5" y2="18" stroke="#c0bab2" stroke-width="1"/>
+    </svg>
+    <span class="h-title">ReactionPath</span>
+    <span class="h-sub">Metabolic Pathway Analyzer</span>
+  </div>
+  <div class="h-meta">
+    <span><span class="dot"></span>System ready</span>
+    <span>v2.4.1</span>
+  </div>
+</header>
+
+<div class="app-body">
+
+  <!-- LEFT -->
+  <div class="l-panel">
+    <div class="panel-hd">
+      <div class="panel-lbl">Configuration</div>
+      <div class="panel-ttl">Reaction Inputs</div>
+    </div>
+    <div class="panel-bd">
+
+      <div class="fg">
+        <div class="fl"><span class="fl-dot"></span>Reactants</div>
+        <div class="tag-box" id="reactantTags"></div>
+        <div class="dw">
+          <input class="di" id="reactantInput" placeholder="Search compound…" autocomplete="off"
+            oninput="filterDD('reactant',this.value)"
+            onfocus="openDD('reactant')"
+            onblur="closeDD('reactant')"
+            onkeydown="handleKey(event,'reactant')">
+          <div class="dl" id="reactantDropdown"></div>
+        </div>
+      </div>
+
+      <div class="fg">
+        <div class="fl"><span class="fl-dot p"></span>Products</div>
+        <div class="tag-box" id="productTags"></div>
+        <div class="dw">
+          <input class="di" id="productInput" placeholder="Search compound…" autocomplete="off"
+            oninput="filterDD('product',this.value)"
+            onfocus="openDD('product')"
+            onblur="closeDD('product')"
+            onkeydown="handleKey(event,'product')">
+          <div class="dl" id="productDropdown"></div>
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <button class="run-btn" onclick="runAnalysis()">
+        Analyze Pathway <span style="font-size:14px">→</span>
+      </button>
+
+      <hr class="divider">
+
+      <div class="preset-lbl">Presets</div>
+      <button class="preset-btn" onclick="loadPreset('glycolysis')">Glucose → Glycolysis <span class="pb-arr">↗</span></button>
+      <button class="preset-btn" onclick="loadPreset('tca')">TCA Cycle: Acetyl-CoA <span class="pb-arr">↗</span></button>
+      <button class="preset-btn" onclick="loadPreset('betaox')">β-Oxidation: Palmitate <span class="pb-arr">↗</span></button>
+      <button class="preset-btn" onclick="loadPreset('multi')">Multi-reactant: Pyruvate + Citrate <span class="pb-arr">↗</span></button>
+
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div class="c-panel">
+    <div class="c-toolbar">
+      <span class="c-title" id="pathwayTitle">No pathway loaded</span>
+      <span class="c-meta" id="pathwayMeta"></span>
+    </div>
+
+    <div class="tabs-row" id="tabsRow">
+      <div class="tabs-inner" id="pathwayTabs"></div>
+    </div>
+
+    <div class="viz-scroll" id="vizScroll">
+      <div class="empty" id="emptyState">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" style="opacity:.22">
+          <circle cx="10" cy="10" r="6" stroke="#1a1916" stroke-width="1.5"/>
+          <circle cx="34" cy="10" r="6" stroke="#1a1916" stroke-width="1.5"/>
+          <circle cx="22" cy="34" r="6" stroke="#1a1916" stroke-width="1.5"/>
+          <line x1="16" y1="10" x2="28" y2="10" stroke="#1a1916" stroke-width="1"/>
+          <line x1="13" y1="15" x2="19" y2="29" stroke="#1a1916" stroke-width="1"/>
+          <line x1="31" y1="15" x2="25" y2="29" stroke="#1a1916" stroke-width="1"/>
+        </svg>
+        <div class="empty-ttl">No Pathway Loaded</div>
+        <div class="empty-desc">Select reactants and click Analyze Pathway, or choose a preset.</div>
+      </div>
+      <div id="stepWrapper"></div>
+    </div>
+
+    <div class="loading" id="loadingOverlay">
+      <div class="spin-wrap"><div class="ring"></div>Computing pathways…</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COMPOUNDS = [
+  { name:"Glucose",                formula:"C₆H₁₂O₆",    smiles:"OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O" },
+  { name:"Pyruvate",               formula:"C₃H₄O₃",     smiles:"CC(=O)C(=O)[O-]" },
+  { name:"Citrate",                formula:"C₆H₈O₇",     smiles:"OC(CC([O-])=O)(CC([O-])=O)C([O-])=O" },
+  { name:"Acetyl-CoA",             formula:"C₂₃H₃₄O₇NS", smiles:"CC(=O)SCCNC(=O)CCNC(=O)C" },
+  { name:"Oxaloacetate",           formula:"C₄H₄O₅",     smiles:"OC(=O)CC(=O)C(=O)O" },
+  { name:"Fatty Acid (Palmitate)", formula:"C₁₆H₃₁O₂⁻",  smiles:"CCCCCCCCCCCCCCCC([O-])=O" },
+  { name:"Lactate",                formula:"C₃H₅O₃⁻",    smiles:"C[C@@H](O)C([O-])=O" },
+  { name:"Malate",                 formula:"C₄H₄O₅²⁻",   smiles:"OC(CC([O-])=O)C([O-])=O" },
+  { name:"Alanine",                formula:"C₃H₇NO₂",    smiles:"C[C@@H](N)C(O)=O" },
+  { name:"Ethanol",                formula:"C₂H₆O",      smiles:"CCO" },
+];
+
+// Each reactant has multiple named pathway options
+const REACTION_DATABASE = {
+  "Glucose": [
+    {
+      name:"Glycolysis (Embden–Meyerhof)",
+      steps:[
+        { type:"Phosphorylation",    enzyme:"Hexokinase",               ruleId:"HK-001",    reactant:"OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O",                            product:"O=P([O-])(OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O)[O-]" },
+        { type:"Isomerization",      enzyme:"Phosphoglucose Isomerase", ruleId:"PGI-002",   reactant:"O=P([O-])(OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O)[O-]",             product:"O=P([O-])(OCC1(O)OC[C@@H](O)[C@H]1O)[O-]" },
+        { type:"Phosphorylation",    enzyme:"Phosphofructokinase-1",    ruleId:"PFK-003",   reactant:"O=P([O-])(OCC1(O)OC[C@@H](O)[C@H]1O)[O-]",                          product:"O=P([O-])(OC[C@@H]1OC(O)(COP([O-])([O-])=O)[C@@H](O)[C@H]1O)[O-]" },
+        { type:"Aldol Cleavage",     enzyme:"Aldolase",                 ruleId:"ALD-004",   reactant:"O=P([O-])(OC[C@@H]1OC(O)(COP([O-])([O-])=O)[C@@H](O)[C@H]1O)[O-]",  product:"O=CC(O)COP([O-])([O-])=O" },
+        { type:"Oxidation",          enzyme:"GAPDH",                    ruleId:"GAPDH-005", reactant:"O=CC(O)COP([O-])([O-])=O",                                            product:"OC(=O)C(O)COP([O-])([O-])=O" },
+        { type:"Dephosphorylation",  enzyme:"Pyruvate Kinase",          ruleId:"PK-006",    reactant:"OC(=O)C(O)COP([O-])([O-])=O",                                        product:"CC(=O)C(=O)[O-]" },
+      ]
+    },
+    {
+      name:"Pentose Phosphate Shunt",
+      steps:[
+        { type:"Oxidation",          enzyme:"G-6-P Dehydrogenase",      ruleId:"G6PD-001",  reactant:"OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O",                            product:"OC[C@H]1OC(=O)[C@H](O)[C@@H](O)[C@@H]1O" },
+        { type:"Hydrolysis",         enzyme:"6-Phosphogluconolactonase", ruleId:"PGL-002",   reactant:"OC[C@H]1OC(=O)[C@H](O)[C@@H](O)[C@@H]1O",                           product:"OC(C(O)COP([O-])([O-])=O)C(O)C(O)C(=O)O" },
+        { type:"Oxidative Decarb.",  enzyme:"6-Phosphogluconate DH",    ruleId:"PGD-003",   reactant:"OC(C(O)COP([O-])([O-])=O)C(O)C(O)C(=O)O",                           product:"OC(COP([O-])([O-])=O)C(O)C=O" },
+        { type:"Isomerization",      enzyme:"Ribulose-5P Isomerase",    ruleId:"R5PI-004",  reactant:"OC(COP([O-])([O-])=O)C(O)C=O",                                       product:"OC([C@@H](O)[C@H](O)COP([O-])([O-])=O)C=O" },
+      ]
+    },
+    {
+      name:"Entner–Doudoroff (ED)",
+      steps:[
+        { type:"Phosphorylation",    enzyme:"Glucokinase",               ruleId:"GK-001",    reactant:"OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O",                            product:"O=P([O-])(OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O)[O-]" },
+        { type:"Oxidation",          enzyme:"G-6-P Dehydrogenase",       ruleId:"G6PD-002",  reactant:"O=P([O-])(OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O)[O-]",             product:"OC(C(O)COP([O-])([O-])=O)C(O)C(O)C(=O)O" },
+        { type:"Dehydration",        enzyme:"6-Phosphogluconate DH",     ruleId:"PGDH-003",  reactant:"OC(C(O)COP([O-])([O-])=O)C(O)C(O)C(=O)O",                           product:"OC(=CC(O)COP([O-])([O-])=O)C(=O)O" },
+        { type:"Aldol Cleavage",     enzyme:"KDPG Aldolase",             ruleId:"KDA-004",   reactant:"OC(=CC(O)COP([O-])([O-])=O)C(=O)O",                                  product:"CC(=O)C(=O)[O-]" },
+      ]
+    }
+  ],
+
+  "Pyruvate": [
+    {
+      name:"Fermentation → Ethanol",
+      steps:[
+        { type:"Decarboxylation",    enzyme:"Pyruvate Decarboxylase",   ruleId:"PDC-001",   reactant:"CC(=O)C(=O)[O-]", product:"CC=O" },
+        { type:"Reduction",          enzyme:"Alcohol Dehydrogenase",    ruleId:"ADH-002",   reactant:"CC=O",             product:"CCO" },
+      ]
+    },
+    {
+      name:"Lactic Acid Pathway",
+      steps:[
+        { type:"Reduction",          enzyme:"Lactate Dehydrogenase",    ruleId:"LDH-001",   reactant:"CC(=O)C(=O)[O-]", product:"C[C@@H](O)C([O-])=O" },
+      ]
+    },
+    {
+      name:"Oxidative Decarboxylation → Acetyl-CoA",
+      steps:[
+        { type:"Oxidative Decarb.",  enzyme:"Pyruvate DH Complex",      ruleId:"PDH-001",   reactant:"CC(=O)C(=O)[O-]",                    product:"CC(=O)SCCNC(=O)CCNC(=O)C" },
+        { type:"Condensation",       enzyme:"Citrate Synthase",         ruleId:"CS-002",    reactant:"CC(=O)SCCNC(=O)CCNC(=O)C",          product:"OC(CC([O-])=O)(CC([O-])=O)C([O-])=O" },
+      ]
+    }
+  ],
+
+  "Citrate": [
+    {
+      name:"TCA Cycle (Standard)",
+      steps:[
+        { type:"Isomerization",      enzyme:"Aconitase",                ruleId:"ACN-001",   reactant:"OC(CC([O-])=O)(CC([O-])=O)C([O-])=O",       product:"OC(C([O-])=O)C(CC([O-])=O)C([O-])=O" },
+        { type:"Oxidative Decarb.",  enzyme:"Isocitrate DH",            ruleId:"ICD-002",   reactant:"OC(C([O-])=O)C(CC([O-])=O)C([O-])=O",       product:"OC(=O)CCC(=O)C([O-])=O" },
+        { type:"Oxidative Decarb.",  enzyme:"α-Ketoglutarate DH",       ruleId:"KGD-003",   reactant:"OC(=O)CCC(=O)C([O-])=O",                    product:"OC(=O)CCC(=O)SCCNC(=O)C" },
+        { type:"Hydrolysis",         enzyme:"Succinyl-CoA Synthetase",  ruleId:"SCS-004",   reactant:"OC(=O)CCC(=O)SCCNC(=O)C",                   product:"OC(=O)CCC([O-])=O" },
+        { type:"Oxidation",          enzyme:"Succinate Dehydrogenase",  ruleId:"SDH-005",   reactant:"OC(=O)CCC([O-])=O",                          product:"[O-]C(=O)/C=C/C([O-])=O" },
+        { type:"Hydration",          enzyme:"Fumarase",                 ruleId:"FUM-006",   reactant:"[O-]C(=O)/C=C/C([O-])=O",                   product:"OC(CC([O-])=O)C([O-])=O" },
+      ]
+    },
+    {
+      name:"Reductive Carboxylation",
+      steps:[
+        { type:"Reduction",          enzyme:"NADPH-Isocitrate DH",      ruleId:"NICD-001",  reactant:"OC(CC([O-])=O)(CC([O-])=O)C([O-])=O",       product:"OC(C([O-])=O)C(CC([O-])=O)C([O-])=O" },
+        { type:"Carboxylation",      enzyme:"Reductive Aconitase",      ruleId:"RACN-002",  reactant:"OC(C([O-])=O)C(CC([O-])=O)C([O-])=O",       product:"CC(=O)SCCNC(=O)CCNC(=O)C" },
+      ]
+    }
+  ],
+
+  "Acetyl-CoA": [
+    {
+      name:"TCA Entry",
+      steps:[
+        { type:"Condensation",       enzyme:"Citrate Synthase",         ruleId:"CS-001",    reactant:"CC(=O)SCCNC(=O)CCNC(=O)C",                  product:"OC(CC([O-])=O)(CC([O-])=O)C([O-])=O" },
+        { type:"β-Oxidation",        enzyme:"Acyl-CoA Dehydrogenase",   ruleId:"ACD-002",   reactant:"CCCC(=O)SCCNC(=O)CCNC(=O)C",                product:"CC=CC(=O)SCCNC(=O)CCNC(=O)C" },
+        { type:"Hydration",          enzyme:"Enoyl-CoA Hydratase",      ruleId:"ECH-003",   reactant:"CC=CC(=O)SCCNC(=O)CCNC(=O)C",               product:"CC(O)CC(=O)SCCNC(=O)CCNC(=O)C" },
+      ]
+    },
+    {
+      name:"Ketone Body Synthesis",
+      steps:[
+        { type:"Condensation",       enzyme:"Acetoacetyl-CoA Thiolase", ruleId:"AKT-001",   reactant:"CC(=O)SCCNC(=O)CCNC(=O)C",                  product:"CC(=O)CC(=O)SCCNC(=O)CCNC(=O)C" },
+        { type:"Hydration",          enzyme:"HMG-CoA Synthase",         ruleId:"HMGS-002",  reactant:"CC(=O)CC(=O)SCCNC(=O)CCNC(=O)C",            product:"OC(CC([O-])=O)(CC(=O)SCCNC(=O)C)C" },
+        { type:"Lyase",              enzyme:"HMG-CoA Lyase",            ruleId:"HMGL-003",  reactant:"OC(CC([O-])=O)(CC(=O)SCCNC(=O)C)C",         product:"CC(=O)CC([O-])=O" },
+      ]
+    }
+  ],
+
+  "Fatty Acid (Palmitate)": [
+    {
+      name:"β-Oxidation (Mitochondrial)",
+      steps:[
+        { type:"Activation",         enzyme:"Fatty Acid CoA Ligase",    ruleId:"FCL-001",   reactant:"CCCCCCCCCCCCCCCC([O-])=O",                   product:"CCCCCCCCCCCCCCCC(=O)SCCNC(=O)CCNC(=O)C" },
+        { type:"β-Oxidation",        enzyme:"Acyl-CoA Dehydrogenase",   ruleId:"ACD-002",   reactant:"CCCCCCCCCCCCCCCC(=O)SCCNC(=O)CCNC(=O)C",     product:"CCCCCCCCCCCCCCC=CC(=O)SCCNC(=O)CCNC(=O)C" },
+        { type:"Hydration",          enzyme:"Enoyl-CoA Hydratase",      ruleId:"ECH-003",   reactant:"CCCCCCCCCCCCCCC=CC(=O)SCCNC(=O)CCNC(=O)C",   product:"CCCCCCCCCCCCCC(O)CC(=O)SCCNC(=O)CCNC(=O)C" },
+        { type:"Oxidation",          enzyme:"3-Hydroxyacyl-CoA DH",     ruleId:"HAD-004",   reactant:"CCCCCCCCCCCCCC(O)CC(=O)SCCNC(=O)CCNC(=O)C",  product:"CCCCCCCCCCCCCC(=O)CC(=O)SCCNC(=O)CCNC(=O)C" },
+        { type:"Thiolysis",          enzyme:"β-Ketothiolase",           ruleId:"BKT-005",   reactant:"CCCCCCCCCCCCCC(=O)CC(=O)SCCNC(=O)CCNC(=O)C", product:"CC(=O)SCCNC(=O)CCNC(=O)C" },
+      ]
+    },
+    {
+      name:"ω-Oxidation (Microsomal)",
+      steps:[
+        { type:"ω-Hydroxylation",    enzyme:"CYP4A / CYP4F",           ruleId:"CYP-001",   reactant:"CCCCCCCCCCCCCCCC([O-])=O",                   product:"OCCCCCCCCCCCCCCC([O-])=O" },
+        { type:"Oxidation",          enzyme:"Alcohol Dehydrogenase",    ruleId:"ADH-002",   reactant:"OCCCCCCCCCCCCCCC([O-])=O",                   product:"O=CCCCCCCCCCCCCC([O-])=O" },
+        { type:"Oxidation",          enzyme:"Aldehyde Dehydrogenase",   ruleId:"ALDH-003",  reactant:"O=CCCCCCCCCCCCCC([O-])=O",                   product:"OC(=O)CCCCCCCCCCCCCC([O-])=O" },
+      ]
+    }
+  ],
+
+  "Oxaloacetate": [
+    {
+      name:"Gluconeogenesis Entry",
+      steps:[
+        { type:"Carboxylation",      enzyme:"Pyruvate Carboxylase",     ruleId:"PC-001",    reactant:"CC(=O)C(=O)[O-]",                            product:"OC(=O)CC(=O)C(=O)[O-]" },
+        { type:"Transamination",     enzyme:"Aspartate Aminotransferase",ruleId:"AAT-002",  reactant:"OC(=O)CC(=O)C(=O)[O-]",                     product:"NC(CC(=O)O)C(=O)O" },
+      ]
+    },
+    {
+      name:"Malate–Aspartate Shuttle",
+      steps:[
+        { type:"Reduction",          enzyme:"Malate Dehydrogenase",     ruleId:"MDH-001",   reactant:"OC(=O)CC(=O)C(=O)[O-]",                     product:"OC(CC([O-])=O)C([O-])=O" },
+        { type:"Decarboxylation",    enzyme:"Malic Enzyme",             ruleId:"ME-002",    reactant:"OC(CC([O-])=O)C([O-])=O",                   product:"CC(=O)C(=O)[O-]" },
+      ]
+    }
+  ],
+};
+
+// ── STATE ──
+const S = { reactants:[], products:[], pathways:[], activeIdx:0 };
+let ddT = {};
+
+// ── DROPDOWN ──
+function filterDD(type, q) {
+  const sel = type==='reactant' ? S.reactants : S.products;
+  const items = COMPOUNDS.filter(c => c.name.toLowerCase().includes(q.toLowerCase()) && !sel.find(s=>s.name===c.name));
+  renderDD(type, items);
+}
+function renderDD(type, items) {
+  document.getElementById(type+'Dropdown').innerHTML = (items.length
+    ? items.slice(0,8).map(c=>`<div class="di-item" onmousedown="addTag('${type}','${c.name.replace(/'/g,'&#39;')}')">${c.name}<span class="fm">${c.formula}</span></div>`)
+    : [`<div class="di-item" style="color:var(--txt-m);cursor:default">No matches</div>`]
+  ).join('');
+}
+function openDD(type) {
+  clearTimeout(ddT[type]);
+  filterDD(type, document.getElementById(type+'Input').value);
+  document.getElementById(type+'Dropdown').classList.add('open');
+}
+function closeDD(type) { ddT[type]=setTimeout(()=>document.getElementById(type+'Dropdown').classList.remove('open'),150); }
+function handleKey(e,type){ if(e.key==='Escape') closeDD(type); }
+
+function addTag(type, name) {
+  const arr = type==='reactant' ? S.reactants : S.products;
+  const c = COMPOUNDS.find(x=>x.name===name);
+  if(!c||arr.find(x=>x.name===name)) return;
+  arr.push(c); renderTags(type);
+  document.getElementById(type+'Input').value='';
+}
+function removeTag(type, name) {
+  if(type==='reactant') S.reactants=S.reactants.filter(c=>c.name!==name);
+  else S.products=S.products.filter(c=>c.name!==name);
+  renderTags(type);
+}
+function renderTags(type) {
+  const arr = type==='reactant' ? S.reactants : S.products;
+  document.getElementById(type+'Tags').innerHTML = arr.map(c=>
+    `<span class="tag ${type==='reactant'?'r':'p'}">${c.name}
+       <button class="tag-x" onmousedown="event.preventDefault();removeTag('${type}','${c.name.replace(/'/g,"&#39;")}')">&#215;</button>
+     </span>`
+  ).join('');
+}
+
+// ── ANALYSIS ──
+function runAnalysis() {
+  if(!S.reactants.length) return;
+  document.getElementById('loadingOverlay').classList.add('on');
+  setTimeout(()=>{
+    const collected=[];
+    S.reactants.forEach(r=>{
+      (REACTION_DATABASE[r.name]||[]).forEach(p=>
+        collected.push({ label:`${r.name}: ${p.name}`, steps:p.steps })
+      );
+    });
+    S.pathways=collected; S.activeIdx=0;
+    document.getElementById('loadingOverlay').classList.remove('on');
+    document.getElementById('pathwayTitle').textContent =
+      S.reactants.map(r=>r.name).join(' + ') + ' → Pathways';
+    document.getElementById('pathwayMeta').textContent =
+      collected.length+' pathway'+(collected.length!==1?'s':'')+' · RETRORULES 2.0';
+    buildTabs(collected);
+    renderFlow(collected[0]);
+  }, 480);
+}
+
+function buildTabs(pathways) {
+  const row = document.getElementById('tabsRow');
+  const tabs = document.getElementById('pathwayTabs');
+  row.style.display = pathways.length>1 ? 'block' : 'none';
+  tabs.innerHTML = pathways.map((p,i)=>
+    `<button class="ptab${i===0?' active':''}" onclick="switchTab(${i})">
+       ${p.label} <span class="ptab-n">${p.steps.length}</span>
+     </button>`
+  ).join('');
+}
+
+function switchTab(idx) {
+  S.activeIdx=idx;
+  document.querySelectorAll('.ptab').forEach((t,i)=>t.classList.toggle('active',i===idx));
+  document.getElementById('vizScroll').scrollTop=0;
+  renderFlow(S.pathways[idx]);
+}
+
+function renderFlow(pathway) {
+  const wrap=document.getElementById('stepWrapper');
+  if(!pathway||!pathway.steps.length){ wrap.innerHTML=''; return; }
+  wrap.className='step-flow';
+  wrap.innerHTML='';
+  pathway.steps.forEach((step,i)=>{
+    if(i>0){
+      const c=document.createElement('div');
+      c.className='conn';
+      c.innerHTML=`<div class="conn-line"></div><div class="conn-arrow"></div><div class="conn-lbl">→ step ${i+1}</div>`;
+      wrap.appendChild(c);
+    }
+    const card=document.createElement('div');
+    card.className='scard';
+    card.style.animationDelay=(i*.055)+'s';
+    const sr=step.reactant.length>46?step.reactant.slice(0,46)+'…':step.reactant;
+    const sp=step.product.length>46 ?step.product.slice(0,46)+'…' :step.product;
+    card.innerHTML=
+      `<div class="sc-hd">
+         <span class="sc-num">STEP ${String(i+1).padStart(2,'0')}</span>
+         <div class="badges">
+           <span class="bdg bdg-type">${step.type}</span>
+           <span class="bdg bdg-enz">${step.enzyme}</span>
+           <span class="bdg bdg-rule">${step.ruleId}</span>
+         </div>
+       </div>
+       <div class="sc-body">
+         <div><div class="sf-lbl">Reactant (SMILES)</div><div class="sf-val r">${sr}</div></div>
+         <div><div class="sf-lbl">Product (SMILES)</div><div class="sf-val p">${sp}</div></div>
+       </div>`;
+    wrap.appendChild(card);
+  });
+  document.getElementById('emptyState').style.display='none';
+}
+
+// ── PRESETS ──
+function loadPreset(key) {
+  const map={
+    glycolysis:{ r:['Glucose'] },
+    tca:       { r:['Acetyl-CoA'] },
+    betaox:    { r:['Fatty Acid (Palmitate)'] },
+    multi:     { r:['Pyruvate','Citrate'] },
+  };
+  const cfg=map[key]; if(!cfg) return;
+  S.reactants=[]; S.products=[];
+  (cfg.r||[]).forEach(n=>{ const c=COMPOUNDS.find(x=>x.name===n); if(c) S.reactants.push(c); });
+  renderTags('reactant'); renderTags('product');
+  runAnalysis();
+}
+
+// init
+['reactant','product'].forEach(t=>renderDD(t, COMPOUNDS));
+</script>
+</body>
+</html>
